@@ -1,0 +1,50 @@
+name: Install Chaos Brawl VR
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ChaosBrawlVR.zip"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: chaos-brawl-installer
+  cancel-in-progress: true
+
+jobs:
+  unpack-project:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Validate and unpack project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f ChaosBrawlVR.zip
+          rm -rf .chaos-install
+          mkdir .chaos-install
+          unzip -q -o ChaosBrawlVR.zip -d .chaos-install
+          test -d .chaos-install/ChaosBrawlVR/Assets
+          test -f .chaos-install/ChaosBrawlVR/Packages/manifest.json
+          cp -a .chaos-install/ChaosBrawlVR/. ./
+          rm -rf .chaos-install
+
+      - name: Commit generated folders
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "Chaos Brawl Builder"
+          git config user.email "actions@users.noreply.github.com"
+          for item in Assets Docs Packages ProjectSettings README.md .gitignore; do
+            if [ -e "$item" ]; then git add -A -- "$item"; fi
+          done
+          if git diff --cached --quiet; then
+            echo "Project is already up to date."
+          else
+            git commit -m "Install latest Chaos Brawl VR project"
+            git push
+          fi
